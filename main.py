@@ -6,10 +6,8 @@ from PIL import Image
 from PIL.ExifTags import TAGS
 import uvicorn
 
-# অ্যাপ তৈরি
 app = FastAPI()
 
-# ওসিন্ট (OSINT) এর জন্য সোশ্যাল মিডিয়া লিস্ট
 SOCIAL_SITES = {
     "Facebook": "https://www.facebook.com/{}",
     "Instagram": "https://www.instagram.com/{}",
@@ -18,83 +16,114 @@ SOCIAL_SITES = {
     "Twitter": "https://twitter.com/{}"
 }
 
-# ব্রাউজার ইউজার এজেন্ট (যাতে ফেসবুক ব্লক না করে)
 HEADERS = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/110.0.0.0 Safari/537.36'
 }
 
-@app.get("/", response_class=HTMLResponse)
-async def home():
-    # এটি আপনার টুলের মূল ড্যাশবোর্ড (ইউজার ইন্টারফেস)
-    return """
-    <html>
-        <head>
-            <title>CTH Cyber Intelligence</title>
-            <meta name="viewport" content="width=device-width, initial-scale=1">
-            <style>
-                body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: white; text-align: center; padding: 20px; }
-                .container { background: #161b22; padding: 30px; border-radius: 15px; display: inline-block; border: 1px solid #30363d; box-shadow: 0 4px 10px rgba(0,0,0,0.5); }
-                input { padding: 12px; margin: 10px; border-radius: 5px; border: 1px solid #30363d; background: #0d1117; color: white; width: 80%; }
-                button { padding: 12px 25px; background: #238636; color: white; border: none; border-radius: 5px; cursor: pointer; font-weight: bold; }
-                button:hover { background: #2ea043; }
-                h2 { color: #58a6ff; }
-            </style>
-        </head>
-        <body>
-            <div class="container">
-                <h2>CTH Intel-Guard (Alpha)</h2>
-                <p>Security Analysis & OSINT Tool</p>
-                <form action="/analyze" method="post" enctype="multipart/form-data">
-                    <input type="text" name="username" placeholder="Target Username (e.g. shimul123)" required><br>
-                    <p style="font-size: 12px; color: #8b949e;">Upload a photo to check metadata</p>
-                    <input type="file" name="file" required><br>
-                    <button type="submit">Start Investigation</button>
-                </form>
-                <footer style="margin-top: 20px; font-size: 10px; color: #8b949e;">Developed by CTH - We Protect Bangladesh</footer>
+# এটি একটি ফাংশন যা এইচটিএমএল ডিজাইনকে সুন্দর করে দেখাবে
+def get_html_template(content: str):
+    return f"""
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>CTH Intel-Guard | Professional OSINT Tool</title>
+        <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+        <style>
+            body {{ background-color: #0d1117; color: #c9d1d9; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }}
+            .card {{ background-color: #161b22; border: 1px solid #30363d; color: white; border-radius: 12px; }}
+            .btn-primary {{ background-color: #238636; border: none; }}
+            .btn-primary:hover {{ background-color: #2ea043; }}
+            .status-found {{ color: #3fb950; font-weight: bold; }}
+            .status-notfound {{ color: #f85149; }}
+            .header-title {{ color: #58a6ff; font-weight: bold; border-bottom: 2px solid #58a6ff; padding-bottom: 10px; }}
+            pre {{ background: #010409; padding: 15px; color: #79c0ff; border-radius: 8px; overflow-x: auto; }}
+        </style>
+    </head>
+    <body>
+        <div class="container py-5">
+            <div class="row justify-content-center">
+                <div class="col-md-8">
+                    {content}
+                </div>
             </div>
-        </body>
+            <footer class="text-center mt-5 text-secondary">
+                <small>Powered by <strong>CTH Cyber Team Help SHADOW JOKER</strong> | We Protect Bangladesh</small>
+            </footer>
+        </div>
+    </body>
     </html>
     """
 
-@app.post("/analyze")
-async def analyze_target(username: str = Form(...), file: UploadFile = File(...)):
-    report = {
-        "Target": username,
-        "OSINT_Results": {},
-        "Image_Analysis": "None",
-        "Metadata": {}
-    }
+@app.get("/", response_class=HTMLResponse)
+async def home():
+    form_html = """
+    <div class="card shadow-lg p-4">
+        <div class="text-center">
+            <h2 class="header-title mb-4">CTH INTEL-GUARD</h2>
+            <p class="text-secondary">Professional OSINT & Metadata Forensic Tool</p>
+        </div>
+        <form action="/analyze" method="post" enctype="multipart/form-data">
+            <div class="mb-3">
+                <label class="form-label">Target Username</label>
+                <input type="text" name="username" class="form-control bg-dark text-white border-secondary" placeholder="e.g. shadow123" required>
+            </div>
+            <div class="mb-3">
+                <label class="form-label">Upload Evidence Photo</label>
+                <input type="file" name="file" class="form-control bg-dark text-white border-secondary" required>
+            </div>
+            <div class="d-grid">
+                <button type="submit" class="btn btn-primary btn-lg">Start Investigation</button>
+            </div>
+        </form>
+    </div>
+    """
+    return get_html_template(form_html)
 
-    # ১. ওসিন্ট সার্চ (বিনা এপিআই-তে আইডি খোঁজা)
+@app.post("/analyze", response_class=HTMLResponse)
+async def analyze_target(username: str = Form(...), file: UploadFile = File(...)):
+    # OSINT Search
+    osint_html = "<h5>Social Media Discovery</h5><ul class='list-group mb-4'>"
     for site, url in SOCIAL_SITES.items():
         target_url = url.format(username)
         try:
-            # টাইমআউট দিয়েছি যাতে সার্ভার হ্যাং না হয়
             res = requests.get(target_url, headers=HEADERS, timeout=5)
-            if res.status_code == 200:
-                report["OSINT_Results"][site] = f"ACTIVE: {target_url}"
-            else:
-                report["OSINT_Results"][site] = "Not Found"
+            status = f"<span class='status-found'>Found</span> - <a href='{target_url}' target='_blank' class='text-info'>Visit Profile</a>" if res.status_code == 200 else "<span class='status-notfound'>Not Found</span>"
+            osint_html += f"<li class='list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center'>{site} <span>{status}</span></li>"
         except:
-            report["OSINT_Results"][site] = "Connection Error"
+            osint_html += f"<li class='list-group-item bg-dark text-white border-secondary d-flex justify-content-between align-items-center'>{site} <span class='text-warning'>Error</span></li>"
+    osint_html += "</ul>"
 
-    # ২. মেটাডেটা অ্যানালাইসিস (ছবি আসল কি না দেখা)
+    # Metadata Analysis
+    meta_info = ""
     try:
         img = Image.open(file.file)
         exif = img._getexif()
         if exif:
+            meta_info = "<h5>Exif Metadata (Found)</h5><table class='table table-dark table-striped small'><tbody>"
             for tag, val in exif.items():
                 tag_name = TAGS.get(tag, tag)
-                report["Metadata"][str(tag_name)] = str(val)
-            report["Image_Analysis"] = "Metadata Found. Possible Original Capture."
+                meta_info += f"<tr><td>{tag_name}</td><td>{val}</td></tr>"
+            meta_info += "</tbody></table>"
         else:
-            report["Image_Analysis"] = "No Metadata. Image might be AI-generated, edited, or downloaded from social media."
+            meta_info = "<div class='alert alert-warning'>No Metadata Found. The image might be AI generated or stripped.</div>"
     except:
-        report["Image_Analysis"] = "Could not process image."
+        meta_info = "<div class='alert alert-danger'>Could not process the image file.</div>"
 
-    return report
+    result_content = f"""
+    <div class="card p-4 shadow-lg">
+        <h3 class="text-info mb-3">Investigation Report: @{username}</h3>
+        <hr class="border-secondary">
+        {osint_html}
+        {meta_info}
+        <div class="mt-3 text-center">
+            <a href="/" class="btn btn-outline-light">Analyze Another</a>
+        </div>
+    </div>
+    """
+    return get_html_template(result_content)
 
 if __name__ == "__main__":
-    # রেন্ডার সার্ভারের জন্য পোর্ট কনফিগারেশন
     port = int(os.environ.get("PORT", 8000))
     uvicorn.run(app, host="0.0.0.0", port=port)
